@@ -24,6 +24,8 @@ jobs:
       - run: mypy src/rx_arrow
       - run: pytest --cov=rx_arrow --cov-report=term-missing --cov-report=xml
       - run: python -m build
+      - name: Test the installed wheel outside the checkout
+        run: python scripts/smoke_wheel.py
       - uses: actions/upload-artifact@v4
         with:
           name: coverage-${{ matrix.os }}-${{ matrix.python }}
