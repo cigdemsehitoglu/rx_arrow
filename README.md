@@ -14,6 +14,7 @@ Apache Arrow and DuckDB. Built for medication data engineering and research.
 [Documentation](https://cnusrini.github.io/rx_arrow/) ·
 [API reference](https://cnusrini.github.io/rx_arrow/api_reference/) ·
 [Contributor tasks](https://github.com/cnusrini/rx_arrow/issues/1) ·
+[Discord](https://discord.gg/DfKbAwmNG) ·
 [Implementation status](https://cnusrini.github.io/rx_arrow/status/)
 
 ## Key capabilities
@@ -120,6 +121,10 @@ The CLI benchmark measures the public concept lookup API separately. It is not
 directly comparable with the SQL-only timing table above.
 
 ## Test and contribute
+
+Join the [rx-arrow Discord community](https://discord.gg/DfKbAwmNG) to discuss
+ideas, collaborate on contributor tasks, and ask development questions. Track
+actionable work and pull requests on GitHub so decisions stay easy to find.
 
 ```sh
 pytest --cov=rx_arrow --cov-report=term-missing
