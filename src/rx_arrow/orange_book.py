@@ -24,19 +24,21 @@ ORANGE_BOOK_PRODUCT_FIELDS = (
 )
 
 
-class OrangeBookProduct(TypedDict):
-    """One source product row; source identifiers and codes remain strings."""
-
-    Appl_Type: str
-    Appl_No: str
-    Product_No: str
-    Ingredient: str
-    DF_Route: str
-    Strength: str
-    TE_Code: str
-    RLD: str
-    RS: str
-    Type: str
+OrangeBookProduct = TypedDict(
+    "OrangeBookProduct",
+    {
+        "Appl_Type": str,
+        "Appl_No": str,
+        "Product_No": str,
+        "Ingredient": str,
+        "DF;Route": str,
+        "Strength": str,
+        "TE_Code": str,
+        "RLD": str,
+        "RS": str,
+        "Type": str,
+    },
+)
 
 
 def read_orange_book_products(path: str | Path) -> Iterator[OrangeBookProduct]:
@@ -88,7 +90,7 @@ def read_orange_book_products(path: str | Path) -> Iterator[OrangeBookProduct]:
                 "Appl_No": values["Appl_No"],
                 "Product_No": values["Product_No"],
                 "Ingredient": values["Ingredient"],
-                "DF_Route": values["DF;Route"],
+                "DF;Route": values["DF;Route"],
                 "Strength": values["Strength"],
                 "TE_Code": values["TE_Code"],
                 "RLD": values["RLD"],
