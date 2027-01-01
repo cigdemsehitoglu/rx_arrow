@@ -19,7 +19,7 @@ def test_reads_full_synthetic_products_layout() -> None:
     assert products[0]["TE_Code"] == "AB1"
     assert products[0]["RLD"] == "No"
     assert products[0]["RS"] == "No"
-    assert products[0]["DF_Route"] == "TABLET;ORAL"
+    assert products[0]["DF;Route"] == "TABLET;ORAL"
     assert products[1]["TE_Code"] == "AB2"
     assert products[1]["TE_Code"] != products[0]["TE_Code"]
 
