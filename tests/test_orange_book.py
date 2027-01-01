@@ -71,3 +71,41 @@ def test_malformed_row_has_line_number(tmp_path: Path) -> None:
 
     with pytest.raises(BundleError, match=r":2: expected 10 fields, got 9"):
         list(read_orange_book_products(source))
+
+
+def test_empty_source_has_clear_error(tmp_path: Path) -> None:
+    source = tmp_path / "empty.txt"
+    source.write_text("", encoding="utf-8")
+
+    with pytest.raises(BundleError, match="header is missing"):
+        list(read_orange_book_products(source))
+
+
+def test_missing_source_has_clear_error(tmp_path: Path) -> None:
+    with pytest.raises(BundleError, match="Cannot open Orange Book source"):
+        list(read_orange_book_products(tmp_path / "missing.txt"))
+
+
+def test_duplicate_header_has_clear_error(tmp_path: Path) -> None:
+    source = tmp_path / "duplicate.txt"
+    source.write_text(
+        "Appl_Type~Appl_Type~Appl_No~Product_No~Ingredient~DF;Route~Strength~"
+        "TE_Code~RLD~RS~Type\\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(BundleError, match="duplicate Orange Book header"):
+        list(read_orange_book_products(source))
+
+
+def test_blank_lines_are_ignored(tmp_path: Path) -> None:
+    source = tmp_path / "products.txt"
+    source.write_text(
+        "Appl_Type~Appl_No~Product_No~Ingredient~DF;Route~Strength~TE_Code~RLD~RS~Type\\n"
+        "\\n"
+        "   \\n"
+        "ANDA~000001~001~SAMPLE~TABLET;ORAL~10 mg~AB~No~No~RX\\n",
+        encoding="utf-8",
+    )
+
+    assert len(list(read_orange_book_products(source))) == 1
