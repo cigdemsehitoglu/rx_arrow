@@ -45,8 +45,8 @@ def test_blank_optional_cells_remain_empty_strings() -> None:
 def test_unknown_named_columns_are_ignored(tmp_path: Path) -> None:
     source = tmp_path / "with-extra-column.txt"
     lines = SAMPLE.read_text(encoding="utf-8").splitlines()
-    lines = [line + "\tnew-value" for line in lines]
-    lines[0] = lines[0] + "\tFUTUREFDAFIELD"
+    lines[0] += "\tFUTUREFDAFIELD"
+    lines[1:] = [line + "\tnew-value" for line in lines[1:]]
     source.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     products = list(iter_ndc_products(source))
@@ -249,3 +249,23 @@ def test_blank_physical_lines_are_skipped(tmp_path: Path) -> None:
 
     assert len(products) == 1
     assert products[0].product_ndc == "00012-0345"
+
+
+
+def test_reordered_headers_are_matched_by_name(tmp_path: Path) -> None:
+    source = tmp_path / "reordered-columns.txt"
+    lines = SAMPLE.read_text(encoding="utf-8").splitlines()
+    headers = lines[0].split("\t")
+    rows = [line.split("\t") for line in lines[1:]]
+    order = list(reversed(range(len(headers))))
+    reordered = [
+        "\t".join(headers[index] for index in order),
+        *("\t".join(row[index] for index in order) for row in rows),
+    ]
+    source.write_text("\n".join(reordered) + "\n", encoding="utf-8")
+
+    products = list(iter_ndc_products(source))
+
+    assert len(products) == 2
+    assert products[0].product_ndc == "00012-0345"
+    assert products[0].labeler_name == "EXAMPLE LABS LLC"
