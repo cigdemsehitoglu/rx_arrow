@@ -2,7 +2,7 @@
 """Offline medication terminology compilation and traversal."""
 
 from rx_arrow.compiler import compile_bundle
-from rx_arrow.crosswalk import normalize_ndc
+from rx_arrow.crosswalk import normalize_ndc, same_a_rated_te_code
 from rx_arrow.diff import diff_bundles
 from rx_arrow.engine import RxGraph
 from rx_arrow.models import BundleDiff, NdcPackage, RxConcept
@@ -16,4 +16,5 @@ __all__ = [
     "compile_bundle",
     "diff_bundles",
     "normalize_ndc",
+    "same_a_rated_te_code",
 ]
