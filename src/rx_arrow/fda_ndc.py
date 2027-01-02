@@ -1,12 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
 """Streaming parser for the FDA NDC Directory product text file.
 
-The FDA product file is tab-delimited text. The iterator decodes UTF-8 by
-default (accepting an optional BOM), and callers can override the encoding.
-:class:`NdcProduct` is the row contract shared with the package-file parser:
-every source value remains text, empty values remain ``""``, and multi-value
-fields remain semicolon-delimited strings. No RxCUI, activity, or date
-interpretation is performed.
+FDA's downloadable product.txt file is UTF-8, tab-delimited text. Its raw
+strength headers are ACTIVE_NUMERATOR_STRENGTH and ACTIVE_INGRED_UNIT; FDA's
+data-element definitions describe these fields as StrengthNumber and
+StrengthUnit. Both documented names are accepted.
+
+NdcProduct is the typed row contract shared with the package-parser task.
+Every source value remains text, including identifiers and marketing dates.
+Empty cells remain empty strings, and multi-value fields remain in their
+original semicolon-delimited form. No RxCUI or active status is inferred.
 """
 
 from __future__ import annotations
@@ -29,9 +32,9 @@ class NdcProduct:
     """One FDA product-file row, with identifiers and dates preserved as text.
 
     Empty source cells are represented by empty strings. Fields containing
-    multiple values (for example ``SubstanceName``) retain FDA's original
-    semicolon-separated representation. This model deliberately has no
-    ``rxcui`` or ``active`` field because product rows do not establish either.
+    multiple values (for example, SubstanceName) retain FDA's original
+    semicolon-separated representation. The record deliberately has no
+    rxcui or active field because product rows establish neither.
     """
 
     product_id: str
@@ -79,9 +82,9 @@ class _NdcProductValues(TypedDict):
     listing_record_certified_through: str
 
 
-# FDA's product-file data elements, in the published order. Header matching is
-# case-insensitive and ignores underscores because FDA downloads use uppercase
-# headers while the definitions page uses mixed-case display names.
+# Raw headers from FDA's downloadable product.txt, in published file order.
+# The definitions page uses StrengthNumber and StrengthUnit for the two
+# ACTIVE_* columns; those names are accepted as aliases below.
 _PRODUCT_FIELDS: tuple[tuple[str, str], ...] = (
     ("ProductID", "product_id"),
     ("ProductNDC", "product_ndc"),
@@ -97,21 +100,22 @@ _PRODUCT_FIELDS: tuple[tuple[str, str], ...] = (
     ("ApplicationNumber", "application_number"),
     ("LabelerName", "labeler_name"),
     ("SubstanceName", "substance_name"),
-    ("StrengthNumber", "strength_number"),
-    ("StrengthUnit", "strength_unit"),
+    ("ACTIVE_NUMERATOR_STRENGTH", "strength_number"),
+    ("ACTIVE_INGRED_UNIT", "strength_unit"),
     ("Pharm_Classes", "pharm_classes"),
     ("DEASchedule", "dea_schedule"),
     ("NDC_Exclude_Flag", "ndc_exclude_flag"),
     ("Listing_Record_Certified_Through", "listing_record_certified_through"),
 )
 
-# FDA marks some product-file values as nullable, but their headers remain part
-# of the documented 20-column layout and are therefore all required.
-_REQUIRED_COLUMNS = frozenset(column for column, _ in _PRODUCT_FIELDS)
+_HEADER_ALIASES = {
+    "strengthnumber": "strength_number",
+    "strengthunit": "strength_unit",
+}
 
 
 def _normalise_header(value: str) -> str:
-    """Return a comparison key without changing the values read from a row."""
+    """Return a comparison key without changing values read from a row."""
 
     return value.strip().casefold().replace("_", "")
 
@@ -121,21 +125,25 @@ def iter_ndc_products(
     *,
     encoding: str = "utf-8-sig",
 ) -> Iterator[NdcProduct]:
-    """Yield product rows from an FDA ``product.txt`` file one at a time.
+    """Yield FDA product rows one at a time from a tab-delimited text file.
 
-    The parser opens the path as UTF-8 text (accepting an optional UTF-8 BOM)
-    and reads tab-delimited records incrementally. Unknown named columns are
-    ignored for forward compatibility. Missing required headers, duplicate
-    headers, or records whose field count differs from the header raise
-    :class:`NdcProductFileError` with the source filename and physical row.
+    The parser reads incrementally with csv.reader; it does not materialize
+    the file. UTF-8 is the source encoding used by FDA's openFDA NDC ingestion
+    pipeline. The default also accepts an optional UTF-8 BOM. Unknown named
+    columns are ignored for forward compatibility, while all 20 product
+    columns are required even when a column's values may be blank.
 
     Args:
         path: Path to the FDA product text file.
         encoding: Text encoding. Defaults to UTF-8 with optional BOM support.
 
     Yields:
-        Immutable :class:`NdcProduct` records in source order. Duplicate rows
-        are preserved; the iterator does not deduplicate or infer status.
+        Immutable NdcProduct records in source order. Duplicate rows are
+        preserved; dates, identifiers, and status flags are not interpreted.
+
+    Raises:
+        NdcProductFileError: If the header is missing or invalid, a row has
+            an unexpected field count, or the file cannot be decoded.
     """
 
     source = Path(path)
@@ -154,32 +162,46 @@ def iter_ndc_products(
                 ) from exc
 
             positions: dict[str, int] = {}
+            seen_headers: set[str] = set()
             for index, header in enumerate(headers):
                 key = _normalise_header(header)
                 if not key:
                     raise NdcProductFileError(
                         f"{source}: row 1: header column {index + 1} is empty"
                     )
-                if key in positions:
+                if key in seen_headers:
                     raise NdcProductFileError(
                         f"{source}: row 1: duplicate header {header!r}"
                     )
-                positions[key] = index
+                seen_headers.add(key)
 
-            missing = sorted(
-                column
-                for column in _REQUIRED_COLUMNS
-                if _normalise_header(column) not in positions
-            )
+                field = _HEADER_ALIASES.get(key)
+                if field is None:
+                    field = next(
+                        (
+                            field_name
+                            for column, field_name in _PRODUCT_FIELDS
+                            if _normalise_header(column) == key
+                        ),
+                        None,
+                    )
+                if field is not None:
+                    if field in positions:
+                        raise NdcProductFileError(
+                            f"{source}: row 1: multiple headers map to {field!r}"
+                        )
+                    positions[field] = index
+
+            missing = [
+                column for column, field in _PRODUCT_FIELDS if field not in positions
+            ]
             if missing:
                 raise NdcProductFileError(
                     f"{source}: row 1: missing required header(s): {', '.join(missing)}"
                 )
 
             selected_positions = tuple(
-                (field, positions[_normalise_header(column)])
-                for column, field in _PRODUCT_FIELDS
-                if _normalise_header(column) in positions
+                (field, positions[field]) for _, field in _PRODUCT_FIELDS
             )
 
             while True:
