@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """Streaming parser for the FDA NDC Directory product text file.
 
-The FDA product file is UTF-8, tab-delimited text. :class:`NdcProduct` is the
-row contract shared with the package-file parser: every source value remains
-text, empty values remain ``""``, and multi-value fields remain semicolon-
-delimited strings. No RxCUI, activity, or date interpretation is performed.
+The FDA product file is tab-delimited text. The iterator decodes UTF-8 by
+default (accepting an optional BOM), and callers can override the encoding.
+:class:`NdcProduct` is the row contract shared with the package-file parser:
+every source value remains text, empty values remain ``""``, and multi-value
+fields remain semicolon-delimited strings. No RxCUI, activity, or date
+interpretation is performed.
 """
 
 from __future__ import annotations
@@ -103,14 +105,9 @@ _PRODUCT_FIELDS: tuple[tuple[str, str], ...] = (
     ("Listing_Record_Certified_Through", "listing_record_certified_through"),
 )
 
-# FDA marks these three product-file elements as nullable. Their headers are
-# still part of the full file layout and therefore remain required.
-_NULLABLE_COLUMNS = frozenset(
-    {"ProprietaryNameSuffix", "EndMarketingDate", "ApplicationNumber"}
-)
-_REQUIRED_COLUMNS = frozenset(
-    column for column, _ in _PRODUCT_FIELDS if column not in _NULLABLE_COLUMNS
-)
+# FDA marks some product-file values as nullable, but their headers remain part
+# of the documented 20-column layout and are therefore all required.
+_REQUIRED_COLUMNS = frozenset(column for column, _ in _PRODUCT_FIELDS)
 
 
 def _normalise_header(value: str) -> str:
@@ -204,15 +201,6 @@ def iter_ndc_products(
                         f"found {len(values)}"
                     )
                 row = {field: values[index] for field, index in selected_positions}
-                # Nullable FDA columns may be absent from older format variants;
-                # provide their documented empty-text representation.
-                for column in _NULLABLE_COLUMNS:
-                    field = next(
-                        field_name
-                        for source_column, field_name in _PRODUCT_FIELDS
-                        if source_column == column
-                    )
-                    row.setdefault(field, "")
                 yield NdcProduct(**cast(_NdcProductValues, row))
     except UnicodeError as exc:
         raise NdcProductFileError(

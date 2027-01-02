@@ -148,22 +148,22 @@ def test_empty_header_column_is_rejected(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("column", "field"),
+    ("column", "missing_header"),
     [
-        ("PROPRIETARYNAMESUFFIX", "proprietary_name_suffix"),
-        ("ENDMARKETINGDATE", "end_marketing_date"),
-        ("APPLICATIONNUMBER", "application_number"),
+        ("PROPRIETARYNAMESUFFIX", "ProprietaryNameSuffix"),
+        ("ENDMARKETINGDATE", "EndMarketingDate"),
+        ("APPLICATIONNUMBER", "ApplicationNumber"),
     ],
 )
-def test_documented_nullable_headers_may_be_omitted(
-    tmp_path: Path, column: str, field: str
+def test_nullable_value_columns_are_still_required_in_header(
+    tmp_path: Path, column: str, missing_header: str
 ) -> None:
-    source = tmp_path / "nullable-header.txt"
+    source = tmp_path / "missing-nullable-header.txt"
     lines = SAMPLE.read_text(encoding="utf-8").splitlines()
     headers = lines[0].split("\t")
     index = headers.index(column)
-    rows = [line.split("\t") for line in lines[1:]]
     headers.pop(index)
+    rows = [line.split("\t") for line in lines[1:]]
     for row in rows:
         row.pop(index)
     source.write_text(
@@ -171,9 +171,11 @@ def test_documented_nullable_headers_may_be_omitted(
         encoding="utf-8",
     )
 
-    products = list(iter_ndc_products(source))
-
-    assert getattr(products[0], field) == ""
+    with pytest.raises(
+        NdcProductFileError,
+        match=rf"missing-nullable-header\.txt: row 1: missing required header.*{missing_header}",
+    ):
+        next(iter_ndc_products(source))
 
 
 def test_invalid_quoted_row_has_filename_and_line_number(tmp_path: Path) -> None:
