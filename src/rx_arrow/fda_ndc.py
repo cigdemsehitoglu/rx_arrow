@@ -211,7 +211,8 @@ def iter_ndc_products(
                     break
                 except csv.Error as exc:
                     raise NdcProductFileError(
-                        f"{source}: row {reader.line_num}: malformed tab-delimited data: {exc}"
+                        f"{source}: row {reader.line_num}: malformed tab-delimited "
+                        f"data: {exc}"
                     ) from exc
 
                 row_number = reader.line_num
