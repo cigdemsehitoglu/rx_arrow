@@ -11,7 +11,7 @@ import re
 from rx_arrow.exceptions import InvalidNdcError
 
 _A_RATED_TE_CODES = frozenset({"AA", "AB", "AN", "AO", "AP", "AT"})
-_AB_SUBCODE = re.compile(r"AB[1-9][0-9]*\\Z")
+_AB_SUBCODE = re.compile(r"AB[1-9][0-9]*\Z")
 
 
 def normalize_ndc(value: str) -> str:
@@ -28,7 +28,10 @@ def normalize_ndc(value: str) -> str:
             return value
     elif tuple(map(len, parts)) in {(4, 4, 2), (5, 3, 2), (5, 4, 1), (5, 4, 2)}:
         if all(part.isascii() and part.isdigit() for part in parts):
-            return "".join(part.zfill(width) for part, width in zip(parts, (5, 4, 2), strict=True))
+            return "".join(
+                part.zfill(width)
+                for part, width in zip(parts, (5, 4, 2), strict=True)
+            )
     raise InvalidNdcError(f"Invalid or ambiguous NDC: {value!r}; supply explicit segments")
 
 
