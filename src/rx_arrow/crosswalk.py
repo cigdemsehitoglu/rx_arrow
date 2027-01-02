@@ -11,7 +11,7 @@ import re
 from rx_arrow.exceptions import InvalidNdcError
 
 _A_RATED_TE_CODES = frozenset({"AA", "AB", "AN", "AO", "AP", "AT"})
-_AB_SUBCODE = re.compile(r"AB[1-9][0-9]*\Z")
+_AB_SUBCODE = re.compile(r"AB[1-9]\Z")
 
 
 def normalize_ndc(value: str) -> str:
